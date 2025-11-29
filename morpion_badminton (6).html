@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>MORPION BADMINTON</title>
+  <style>
+    body{font-family:system-ui,-apple-system,Segoe UI,Roboto,Arial; margin:16px; display:flex; flex-direction:column; align-items:center;}
+    h1{font-size:1.4rem; margin:6px 0 4px}
+    p{margin:0 0 12px; color:#333; text-align:center}
+
+    .boards{display:flex; gap:24px; flex-wrap:wrap; justify-content:center; margin-top:20px}
+    .grid{
+      display:grid;
+      grid-template-columns:repeat(3,1fr);
+      gap:2px;
+      touch-action:manipulation;
+      width:260px;
+      aspect-ratio:1/1;
+      background-size:cover;
+      background-position:center;
+      padding:0;
+      border-radius:12px;
+      box-shadow:0 6px 18px rgba(0,0,0,0.1);
+    }
+
+    .cell{
+      background:rgba(255,255,255,0.85);
+      border-radius:0;
+      border:1px solid #555;
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      font-size:2rem;
+      cursor:pointer;
+      user-select:none;
+    }
+    .cell.marked{background:rgba(0,128,255,0.3);}
+    .cell.marked-b{background:rgba(0,200,50,0.3);}
+
+    .controls{margin-top:20px; display:flex; gap:12px; flex-wrap:wrap; justify-content:center}
+    button{padding:10px 16px; border-radius:8px; border:0; cursor:pointer; font-size:1rem}
+    .primary{background:#1e88e5; color:white}
+    .warn{background:#ef5350; color:white}
+
+    .counter{margin-top:6px; font-weight:bold; color:#333; text-align:center;}
+  </style>
+</head>
+<body>
+  <h1>MORPION BADMINTON</h1>
+  <p>Consignes : Tapote sur la case correspondant à l'endroit où le volant tombe. Deux terrains = deux grilles de 9 cases. Premier clic = 100 pts, deuxième clic = 10 pts, tous les suivants = 1 pt.</p>
+
+  <div class="boards">
+    <div>
+      <div class="grid" id="gridA" style="background-image:url('https://upload.wikimedia.org/wikipedia/commons/3/3c/Badminton_court.png'); transform: rotate(90deg); background-color:rgba(173,216,230,0.25);"></div>
+      <div class="counter" id="counterA">Points: 0</div>
+    </div>
+    <div>
+      <div class="grid" id="gridB" style="background-image:url('https://upload.wikimedia.org/wikipedia/commons/3/3c/Badminton_court.png'); background-color:rgba(152,251,152,0.25);"></div>
+      <div class="counter" id="counterB">Points: 0</div>
+    </div>
+  </div>
+
+  <div class="controls">
+    <button id="reset">Réinitialiser</button>
+    <button id="export" class="primary">Exporter CSV</button>
+  </div>
+
+  <script>
+    const gridA = document.getElementById('gridA');
+    const gridB = document.getElementById('gridB');
+    const counterA = document.getElementById('counterA');
+    const counterB = document.getElementById('counterB');
+    let log = [];
+
+    function createGrid(grid, prefix){
+      grid.innerHTML='';
+      for(let i=1;i<=9;i++){
+        const cell = document.createElement('div');
+        cell.className='cell';
+        cell.dataset.zone = prefix + i;
+        cell.dataset.count = '0';
+        grid.appendChild(cell);
+        cell.addEventListener('click', ()=> mark(cell, prefix));
+      }
+    }
+
+    function updateCounters(){
+      let totalA = 0;
+      document.querySelectorAll('#gridA .cell').forEach(c=>{
+        const n = parseInt(c.dataset.score||'0');
+        totalA += n;
+      });
+      let totalB = 0;
+      document.querySelectorAll('#gridB .cell').forEach(c=>{
+        const n = parseInt(c.dataset.score||'0');
+        totalB += n;
+      });
+      counterA.textContent = 'Points: ' + totalA;
+      counterB.textContent = 'Points: ' + totalB;
+    }
+
+    function mark(cell, prefix){
+      const ts = new Date().toISOString();
+      let clicks = parseInt(cell.dataset.count);
+      clicks++;
+      cell.dataset.count = clicks;
+
+      let val = 1;
+      if(clicks === 1) val = 100;
+      else if(clicks === 2) val = 10;
+
+      cell.dataset.score = (parseInt(cell.dataset.score||0) + val);
+
+      if(prefix==='A') cell.classList.add('marked');
+      else cell.classList.add('marked-b');
+
+      log.push({zone:cell.dataset.zone,time:ts,action:'add',value:val});
+      updateCounters();
+    }
+
+    function resetAll(){
+      document.querySelectorAll('.cell').forEach(c=>{
+        c.textContent='';
+        c.dataset.count='0';
+        c.dataset.score='0';
+        c.classList.remove('marked','marked-b');
+      });
+      log=[];
+      updateCounters();
+    }
+
+    function exportCSV(){
+      if(log.length===0){ alert('Aucune donnée.'); return; }
+      const header = ['zone','timestamp','action','value'];
+      const rows = log.map(r=>[r.zone,r.time,r.action,r.value]);
+      const csv = [header,...rows].map(r=> r.map(cell=> '"'+String(cell).replace(/"/g,'""')+'"').join(',')).join('\n');
+      const blob = new Blob([csv],{type:'text/csv;charset=utf-8;'});
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href=url; a.download='double-terrain.csv'; a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    document.getElementById('reset').onclick = ()=>{ if(confirm('Réinitialiser la grille et effacer le journal ?')) resetAll(); };
+    document.getElementById('export').onclick = exportCSV;
+
+    createGrid(gridA,'A');
+    createGrid(gridB,'B');
+    updateCounters();
+  </script>
+</body>
+</html>
